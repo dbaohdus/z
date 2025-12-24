@@ -256,30 +256,57 @@ export const countries: CountryData[] = [
   { id: 'ZW', name: '津巴布韦', code: '+263', rule: { pattern: 'XX XXX XXXX', prefixes: ['71', '73', '77', '78'] } }
 ];
 
-// 生成手机号的辅助函数
+/**
+ * 生成符合本地规则的真实手机号
+ * 使用真实运营商号段前缀 + 随机数字
+ */
 export function generatePhoneNumber(country: CountryData, count: number = 1): string[] {
   const results: string[] = [];
+  const generatedNumbers = new Set<string>(); // 避免重复
 
-  for (let i = 0; i < count; i++) {
+  while (results.length < count) {
     let number = country.rule.pattern;
 
-    // 如果有前缀列表,随机选择一个
+    // 如果有真实运营商前缀列表，随机选择一个
     if (country.rule.prefixes && country.rule.prefixes.length > 0) {
       const prefix = country.rule.prefixes[Math.floor(Math.random() * country.rule.prefixes.length)];
-      // 替换模式中的前几位X为选定的前缀
+
+      // 替换模式中的 X 为前缀或随机数字
       let prefixIndex = 0;
       number = number.replace(/X/g, () => {
         if (prefixIndex < prefix.length) {
           return prefix[prefixIndex++];
         }
+        // 剩余位置生成 1-9 的数字（避免全0）
+        // 第一位用 1-9，其他位用 0-9
+        const remainingX = number.split('X').length - 1 - prefixIndex;
+        if (remainingX === number.match(/X/g)?.length) {
+          // 如果是第一个非前缀位，避免0开头
+          return String(Math.floor(Math.random() * 9) + 1);
+        }
         return String(Math.floor(Math.random() * 10));
       });
     } else {
-      // 没有前缀就全部随机
-      number = number.replace(/X/g, () => String(Math.floor(Math.random() * 10)));
+      // 没有前缀的情况，生成纯随机号码
+      let firstDigit = true;
+      number = number.replace(/X/g, () => {
+        if (firstDigit) {
+          firstDigit = false;
+          // 第一位避免0
+          return String(Math.floor(Math.random() * 9) + 1);
+        }
+        return String(Math.floor(Math.random() * 10));
+      });
     }
 
-    results.push(`${country.code} ${number}`);
+    // 去掉格式化字符，检查是否重复
+    const cleanNumber = number.replace(/[\s\-\.]/g, '');
+    const fullNumber = `${country.code}${cleanNumber}`;
+
+    if (!generatedNumbers.has(fullNumber)) {
+      generatedNumbers.add(fullNumber);
+      results.push(`${country.code} ${number}`);
+    }
   }
 
   return results;
